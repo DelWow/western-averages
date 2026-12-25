@@ -4,6 +4,8 @@ import localFont from "next/font/local";
 import Script from "next/script";
 import { headers } from "next/headers";
 import "./globals.css";
+import Footer from "./components/Footer";
+import { siteDescription, siteUrl } from "@/lib/site";
 import MicrosoftClarity from "./components/MicrosoftClarity";
 
 const sourceSans = localFont({
@@ -32,17 +34,12 @@ const validClarityProjectId =
     : null;
 
 export const metadata: Metadata = {
-  title: "Western University Course Averages",
-  description: "Browse course averages at Western University",
+  metadataBase: new URL(siteUrl),
+  title: "Western Averages | Western University course averages",
+  description: siteDescription,
   openGraph: {
-    title: "Western University Course Averages",
-    description: "Browse course averages at Western University",
+    siteName: "Western Averages",
     type: "website",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Western University Course Averages",
-    description: "Browse course averages at Western University",
   },
 };
 
@@ -56,7 +53,7 @@ export default async function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${sourceSans.variable} ${sourceSerif.variable} antialiased`}
+        className={`${sourceSans.variable} ${sourceSerif.variable} flex flex-col antialiased`}
       >
         <Script
           src="https://challenges.cloudflare.com/turnstile/v0/api.js"
@@ -64,6 +61,7 @@ export default async function RootLayout({
           nonce={nonce}
         />
         {children}
+        <Footer />
         {validGaMeasurementId && (
           <GoogleAnalytics gaId={validGaMeasurementId} nonce={nonce} />
         )}

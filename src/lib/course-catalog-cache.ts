@@ -61,13 +61,13 @@ end
 return 0
 `;
 
-function isCatalogCourse(value: unknown): value is CatalogCourse {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return false;
-  }
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
 
-  const course = value as Record<string, unknown>;
+function isCatalogCourse(course: unknown): course is CatalogCourse {
   return (
+    isRecord(course) &&
     Number.isSafeInteger(course.id) &&
     typeof course.code === 'string' &&
     typeof course.name === 'string' &&
@@ -84,26 +84,28 @@ function isCatalogCourse(value: unknown): value is CatalogCourse {
   );
 }
 
+function publicCourses(rows: unknown): CatalogCourse[] | null {
+  if (!Array.isArray(rows) || !rows.every(isCatalogCourse)) return null;
+
+  return rows.map(({ id, code, name, department, level, avg_grade, sqct_grade }) => ({
+    id, code, name, department, level, avg_grade, sqct_grade,
+  }));
+}
+
 export function parseCourseCatalogPayload(
   serialized: string,
 ): CatalogCourse[] | null {
   try {
-    const parsed: unknown = JSON.parse(serialized);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return null;
-    }
-
-    const payload = parsed as Record<string, unknown>;
+    const payload: unknown = JSON.parse(serialized);
     if (
+      !isRecord(payload) ||
       payload.version !== 1 ||
-      typeof payload.cachedAt !== 'string' ||
-      !Array.isArray(payload.courses) ||
-      !payload.courses.every(isCatalogCourse)
+      typeof payload.cachedAt !== 'string'
     ) {
       return null;
     }
 
-    return payload.courses;
+    return publicCourses(payload.courses);
   } catch {
     return null;
   }
@@ -180,7 +182,8 @@ export function createCourseCatalogCache({
     store: CatalogCacheStore | null,
     cacheStatus: CatalogCacheStatus,
   ): Promise<CatalogCacheResult> {
-    const courses = await loadCatalog();
+    const courses = publicCourses(await loadCatalog());
+    if (!courses) throw new Error('Invalid course catalog');
 
     if (store) {
       try {

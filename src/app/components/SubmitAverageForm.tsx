@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useRef, useState } from 'react';
 import Turnstile, { TurnstileRef } from './Turnstile';
 
@@ -231,7 +232,8 @@ export default function SubmitAverageForm({ courseId, onSuccess }: SubmitAverage
 
         <div className="bg-blue-50 border border-blue-200 p-3">
           <p className="text-xs text-blue-800">
-            <strong>Note:</strong> Your submission will be marked as unverified and will help build a community-driven average for this course.
+            Anyone can see your unverified average, term, year and submission date.{' '}
+            <Link href="/privacy" className="underline">Privacy policy</Link>
           </p>
         </div>
 

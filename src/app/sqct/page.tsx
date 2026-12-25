@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function SqctPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-white">
+    <div className="flex flex-1 flex-col bg-white">
       <Header />
 
       <main className="container mx-auto flex-1 px-4 py-6 sm:px-6 sm:py-12">
@@ -95,12 +95,6 @@ export default function SqctPage() {
           </div>
         </div>
       </main>
-
-      <footer className="bg-[#4F2683] text-white mt-12 py-6">
-        <div className="container mx-auto px-4 sm:px-6 text-center text-sm text-white/80">
-          © 2026 Western University Course Averages
-        </div>
-      </footer>
     </div>
   );
 }
