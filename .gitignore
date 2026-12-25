@@ -49,10 +49,11 @@ next-env.d.ts
 /analytics/.venv/
 /analytics/profiles.local.yml
 
-# md files
+# Local agent skills
+/.agents/skills/
+/.codex/skills/
 
 # graphify
 /graphify-out/
-/.codex/skills/graphify/
 /.codex/hooks.json
 /AGENTS.md
