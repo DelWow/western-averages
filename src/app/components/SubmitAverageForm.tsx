@@ -5,7 +5,7 @@ import Turnstile, { TurnstileRef } from './Turnstile';
 
 interface SubmitAverageFormProps {
   courseId: number;
-  onSuccess?: () => void;
+  onSuccess: () => void;
 }
 
 export default function SubmitAverageForm({ courseId, onSuccess }: SubmitAverageFormProps) {
@@ -19,6 +19,8 @@ export default function SubmitAverageForm({ courseId, onSuccess }: SubmitAverage
   const turnstileRef = useRef<TurnstileRef>(null);
   
   const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || '';
+
+  const submitDisabled = isSubmitting || success || !turnstileSiteKey || !turnstileToken;
 
   const resetTurnstile = useCallback(() => {
     setTurnstileToken(null);
@@ -95,14 +97,10 @@ export default function SubmitAverageForm({ courseId, onSuccess }: SubmitAverage
       setTerm('');
       setYear('');
       
-      if (onSuccess) {
-        setTimeout(() => {
-          onSuccess();
-          setSuccess(false);
-        }, 2000);
-      } else {
-        setTimeout(() => setSuccess(false), 3000);
-      }
+      setTimeout(() => {
+        onSuccess();
+        setSuccess(false);
+      }, 2000);
     } catch (err) {
       console.error('Error submitting average:', err);
       resetTurnstile();
@@ -126,7 +124,6 @@ export default function SubmitAverageForm({ courseId, onSuccess }: SubmitAverage
 
       <form onSubmit={handleSubmit} className="p-3 min-[360px]:p-4 sm:p-6 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {/* Term Selection */}
           <div>
             <label htmlFor="term" className="block text-xs uppercase tracking-wider text-gray-500 mb-1.5 font-medium">
               Term
@@ -152,7 +149,6 @@ export default function SubmitAverageForm({ courseId, onSuccess }: SubmitAverage
             </select>
           </div>
 
-          {/* Year Input */}
           <div>
             <label htmlFor="year" className="block text-xs uppercase tracking-wider text-gray-500 mb-1.5 font-medium">
               Year
@@ -178,7 +174,6 @@ export default function SubmitAverageForm({ courseId, onSuccess }: SubmitAverage
           </div>
         </div>
 
-        {/* Average Input */}
         <div>
           <label htmlFor="average" className="block text-xs uppercase tracking-wider text-gray-500 mb-1.5 font-medium">
             Your Course Average (%)
@@ -209,7 +204,6 @@ export default function SubmitAverageForm({ courseId, onSuccess }: SubmitAverage
           </div>
         </div>
 
-        {/* Error Message */}
         {error && (
           <div className="flex items-start gap-2 text-sm text-red-600 bg-red-50 p-3 border border-red-200">
             <svg className="w-4 h-4 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -219,7 +213,6 @@ export default function SubmitAverageForm({ courseId, onSuccess }: SubmitAverage
           </div>
         )}
 
-        {/* Success Message */}
         {success && (
           <div className="flex items-start gap-2 text-sm text-green-700 bg-green-50 p-3 border border-green-200">
             <svg className="w-4 h-4 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -258,9 +251,9 @@ export default function SubmitAverageForm({ courseId, onSuccess }: SubmitAverage
 
         <button
           type="submit"
-          disabled={isSubmitting || success || !turnstileSiteKey || !turnstileToken}
+          disabled={submitDisabled}
           className={`w-full bg-[#4F2683] text-white px-4 py-2.5 text-sm font-medium hover:bg-[#3D1E66] transition-colors ${
-            isSubmitting || success || !turnstileSiteKey || !turnstileToken ? 'opacity-60 cursor-not-allowed' : ''
+            submitDisabled ? 'opacity-60 cursor-not-allowed' : ''
           }`}
         >
           {isSubmitting ? (

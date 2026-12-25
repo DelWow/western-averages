@@ -6,8 +6,6 @@ const serverAuthOptions = {
   auth: { autoRefreshToken: false, persistSession: false },
 }
 
-// Server-side Supabase client
-// Use this in Server Components, API Routes, and Server Actions
 export function createClient() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY

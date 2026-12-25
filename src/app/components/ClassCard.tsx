@@ -1,62 +1,17 @@
 import Link from 'next/link';
-
-interface ClassCardProps {
-  id: number;
-  code: string;
-  name: string;
-  department: string;
-  level: number;
-  avgGrade: number | null;
-  sqctGrade?: string | number | null;
-  unverifiedAverage?: number | null;
-  showUnverified?: boolean;
-}
+import type { CatalogCourse } from '@/lib/course-catalog-cache';
+import { getGradeClass, getGradeLetter, getLevelClass } from '@/lib/grades';
 
 export default function ClassCard({
-  id,
-  code,
-  name,
-  department,
-  level,
-  avgGrade,
-  sqctGrade = null,
+  course,
   unverifiedAverage = null,
-  showUnverified = true,
-}: ClassCardProps) {
-  const getLevelClass = (level: number) => {
-    if (level >= 4) return 'level-4';
-    if (level >= 3) return 'level-3';
-    if (level >= 2) return 'level-2';
-    return 'level-1';
-  };
-
-  const getGradeClass = (grade: number | null) => {
-    if (grade === null) return 'grade-na';
-    if (grade >= 80) return 'grade-a';
-    if (grade >= 70) return 'grade-b';
-    if (grade >= 60) return 'grade-c';
-    return 'grade-d';
-  };
-
-  const getGradeLetter = (grade: number | null) => {
-    if (grade === null) return '—';
-    if (grade >= 90) return 'A+';
-    if (grade >= 85) return 'A';
-    if (grade >= 80) return 'A-';
-    if (grade >= 77) return 'B+';
-    if (grade >= 73) return 'B';
-    if (grade >= 70) return 'B-';
-    if (grade >= 67) return 'C+';
-    if (grade >= 63) return 'C';
-    if (grade >= 60) return 'C-';
-    if (grade >= 57) return 'D+';
-    if (grade >= 53) return 'D';
-    if (grade >= 50) return 'D-';
-    return 'F';
-  };
-
-  const displayGrade = showUnverified ? (avgGrade ?? unverifiedAverage) : avgGrade;
-  const isUnverified = showUnverified && avgGrade === null && unverifiedAverage !== null;
+}: {
+  course: CatalogCourse;
+  unverifiedAverage?: number | null;
+}) {
+  const { id, code, name, department, level, avg_grade: avgGrade, sqct_grade: sqctGrade = null } = course;
+  const displayGrade = avgGrade ?? unverifiedAverage;
+  const isUnverified = avgGrade === null && unverifiedAverage !== null;
   const displaySqctGrade = sqctGrade === null || sqctGrade === '' ? '—' : sqctGrade;
 
   return (
@@ -64,11 +19,9 @@ export default function ClassCard({
       href={`/course/${id}`} 
       className="block min-w-0 bg-white border border-gray-200 hover:border-[#4F2683] hover:shadow-md transition-all"
     >
-      {/* Purple accent bar */}
       <div className="h-1 bg-[#4F2683]" />
       
       <div className="p-4">
-        {/* Course code and level */}
         <div className="flex items-start justify-between gap-2 mb-2">
           <span className="min-w-0 overflow-wrap-anywhere text-xs font-mono text-gray-500 tracking-wide">{code}</span>
           <span className={`text-xs font-medium px-2 py-0.5 ${getLevelClass(level)}`}>
@@ -76,15 +29,12 @@ export default function ClassCard({
           </span>
         </div>
         
-        {/* Course name */}
         <h3 className="overflow-wrap-anywhere font-display text-base font-semibold text-gray-900 mb-3 leading-snug line-clamp-2">
           {name}
         </h3>
         
-        {/* Department */}
         <p className="overflow-wrap-anywhere text-xs text-gray-500 mb-4">{department}</p>
 
-        {/* SQCT Grade */}
         <div className="flex items-center justify-between gap-3 py-2.5 px-3 mb-3 bg-gray-50 border border-gray-100">
           <div>
             <div className="flex items-center gap-1.5">
@@ -111,7 +61,6 @@ export default function ClassCard({
           <span className="text-sm font-semibold text-[#4F2683]">{displaySqctGrade}</span>
         </div>
         
-        {/* Grade section */}
         <div className="flex items-end justify-between pt-3 border-t border-gray-100">
           <div>
             <p className="text-[10px] uppercase tracking-wider text-gray-400 mb-1">
@@ -123,7 +72,7 @@ export default function ClassCard({
               </span>
               {displayGrade !== null && <span className="text-sm text-gray-400">%</span>}
             </div>
-            {showUnverified && avgGrade !== null && unverifiedAverage !== null && (
+            {avgGrade !== null && unverifiedAverage !== null && (
               <p className="text-xs text-gray-400 mt-1">
                 Unverified: {unverifiedAverage.toFixed(1)}%
               </p>

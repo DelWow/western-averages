@@ -9,15 +9,10 @@ import SubmitAverageForm from '../../components/SubmitAverageForm';
 import UnverifiedAveragesSection from '../../components/UnverifiedAveragesSection';
 import { createClient } from '@/lib/supabase';
 import { trackEvent } from '@/lib/analytics';
+import type { CatalogCourse } from '@/lib/course-catalog-cache';
+import { getGradeClass, getGradeLetter, getLevelClass } from '@/lib/grades';
 
-interface Course {
-  id: number;
-  code: string;
-  name: string;
-  department: string;
-  level: number;
-  avg_grade: number | null;
-  sqct_grade: string | number | null;
+interface Course extends CatalogCourse {
   created_at: string;
 }
 
@@ -48,7 +43,6 @@ export default function CourseDetailPage() {
         if (fetchError) {
           console.error('Error fetching course:', fetchError);
           setError('Course not found');
-          setLoading(false);
           return;
         }
 
@@ -73,38 +67,6 @@ export default function CourseDetailPage() {
       trackEvent('course_view', { course_level: course.level });
     }
   }, [course]);
-
-  const getLevelClass = (level: number) => {
-    if (level >= 4) return 'level-4';
-    if (level >= 3) return 'level-3';
-    if (level >= 2) return 'level-2';
-    return 'level-1';
-  };
-
-  const getGradeClass = (grade: number | null) => {
-    if (grade === null) return 'grade-na';
-    if (grade >= 80) return 'grade-a';
-    if (grade >= 70) return 'grade-b';
-    if (grade >= 60) return 'grade-c';
-    return 'grade-d';
-  };
-
-  const getGradeLetter = (grade: number | null) => {
-    if (grade === null) return '—';
-    if (grade >= 90) return 'A+';
-    if (grade >= 85) return 'A';
-    if (grade >= 80) return 'A-';
-    if (grade >= 77) return 'B+';
-    if (grade >= 73) return 'B';
-    if (grade >= 70) return 'B-';
-    if (grade >= 67) return 'C+';
-    if (grade >= 63) return 'C';
-    if (grade >= 60) return 'C-';
-    if (grade >= 57) return 'D+';
-    if (grade >= 53) return 'D';
-    if (grade >= 50) return 'D-';
-    return 'F';
-  };
 
   if (loading) {
     return (
@@ -163,7 +125,6 @@ export default function CourseDetailPage() {
           className="mb-6"
         />
 
-        {/* Course Header */}
         <div className="bg-white border border-gray-200 mb-6">
           <div className="h-1 bg-[#4F2683]" />
           <div className="p-4 sm:p-6">
@@ -182,7 +143,6 @@ export default function CourseDetailPage() {
               </div>
             </div>
 
-            {/* Grade Display */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-6 border-t border-gray-100">
               <div>
                 <p className="text-xs uppercase tracking-wider text-gray-500 mb-2">Class Average</p>
@@ -212,7 +172,6 @@ export default function CourseDetailPage() {
           </div>
         </div>
 
-        {/* Course Details */}
         <div className="bg-white border border-gray-200 mb-6">
           <div className="bg-gray-50 border-b border-gray-200 px-4 sm:px-6 py-3">
             <h2 className="font-display font-semibold text-gray-900">Course Details</h2>
@@ -251,7 +210,6 @@ export default function CourseDetailPage() {
           </div>
         </div>
 
-        {/* Disclaimer */}
         <div className="bg-amber-50 border-l-4 border-amber-400 p-4 mb-6">
           <div className="flex gap-3">
             <svg className="w-5 h-5 text-amber-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -263,7 +221,6 @@ export default function CourseDetailPage() {
           </div>
         </div>
 
-        {/* Student Averages Section */}
         <div className="bg-white border border-gray-200">
           <div className="bg-gray-50 border-b border-gray-200 px-4 sm:px-6 py-3">
             <h2 className="font-display font-semibold text-gray-900">Student-Submitted Averages</h2>
@@ -283,7 +240,6 @@ export default function CourseDetailPage() {
         </div>
       </main>
 
-      {/* Footer */}
       <footer className="bg-[#4F2683] text-white mt-12 py-6">
         <div className="container mx-auto px-4 sm:px-6">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">

@@ -3,8 +3,6 @@
 :root {
   /* Official Western University Colors */
   --western-purple: #4F2683;
-  --western-purple-dark: #3D1E66;
-  
   --background: #ffffff;
   --foreground: #1a1a1a;
 }
@@ -46,7 +44,6 @@ iframe {
   word-break: break-word;
 }
 
-/* Typography */
 .font-display {
   font-family: var(--font-source-serif), 'Source Serif 4', Georgia, 'Times New Roman', serif;
 }
@@ -57,7 +54,6 @@ h1, h2, h3 {
   line-height: 1.2;
 }
 
-/* Custom scrollbar - subtle */
 ::-webkit-scrollbar {
   width: 8px;
 }
@@ -75,18 +71,15 @@ h1, h2, h3 {
   background: #aaa;
 }
 
-/* Focus styles */
 :focus-visible {
   outline: 2px solid var(--western-purple);
   outline-offset: 2px;
 }
 
-/* Links */
 a {
   transition: color 0.15s ease;
 }
 
-/* Grade colors - more muted, academic */
 .grade-a {
   background-color: #E8F5E9;
   color: #2E7D32;
@@ -112,7 +105,6 @@ a {
   color: #757575;
 }
 
-/* Level badges */
 .level-1 {
   background-color: #E8F5E9;
   color: #2E7D32;

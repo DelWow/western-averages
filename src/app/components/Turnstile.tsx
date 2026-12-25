@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState, useCallback, useImperativeHandle, forwardRef } from 'react';
 
+const SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
+const NETWORK_ERROR = 'Network restriction detected. Please try using cellular data or a different network.';
+
 declare global {
   interface Window {
     turnstile: {
@@ -51,83 +54,13 @@ const Turnstile = forwardRef<TurnstileRef, TurnstileProps>(({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    // Check if script is already loaded (from Next.js Script component in layout)
     if (window.turnstile) {
       const readyTimer = setTimeout(() => setIsLoaded(true), 0);
       return () => clearTimeout(readyTimer);
     }
 
-    // Check if script tag already exists (from Next.js Script component)
-    const existingScript = document.querySelector('script[src="https://challenges.cloudflare.com/turnstile/v0/api.js"]');
-    if (existingScript) {
-      // Script is loading via Next.js Script component, wait for it
-      let checkTurnstile: NodeJS.Timeout | null = null;
-      let timeoutId: NodeJS.Timeout | null = null;
-
-      // Set a timeout to detect if script fails to load (e.g., corporate network blocking)
-      timeoutId = setTimeout(() => {
-        if (!window.turnstile) {
-          setError('Network restriction detected. Please try using cellular data or a different network.');
-          if (checkTurnstile) clearInterval(checkTurnstile);
-        }
-      }, 10000); // 10 second timeout
-
-      checkTurnstile = setInterval(() => {
-        if (window.turnstile) {
-          setIsLoaded(true);
-          if (checkTurnstile) clearInterval(checkTurnstile);
-          if (timeoutId) clearTimeout(timeoutId);
-        }
-      }, 100);
-
-      // Also listen for load event
-      existingScript.addEventListener('load', () => {
-        setIsLoaded(true);
-        if (checkTurnstile) clearInterval(checkTurnstile);
-        if (timeoutId) clearTimeout(timeoutId);
-      });
-
-      // Handle script load errors (e.g., corporate network blocking)
-      existingScript.addEventListener('error', () => {
-        setError('Network restriction detected. Please try using cellular data or a different network.');
-        if (checkTurnstile) clearInterval(checkTurnstile);
-        if (timeoutId) clearTimeout(timeoutId);
-      });
-
-      // Cleanup interval on unmount
-      return () => {
-        if (checkTurnstile) clearInterval(checkTurnstile);
-        if (timeoutId) clearTimeout(timeoutId);
-        // Cleanup: remove widget only (don't remove script as it might be used by other instances)
-        if (widgetIdRef.current && window.turnstile) {
-          try {
-            window.turnstile.remove(widgetIdRef.current);
-          } catch {
-            // Ignore cleanup errors
-          }
-        }
-      };
-    }
-
-    // Fallback: If Next.js Script component didn't load it, try dynamic loading
-    // (This should rarely happen, but provides a fallback)
-    const script = document.createElement('script');
-    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
-    script.async = true;
-    script.defer = true;
-    
-    script.onload = () => {
-      setIsLoaded(true);
-    };
-    
-    script.onerror = () => {
-      setError('Network restriction detected. Please try using cellular data or a different network.');
-    };
-
-    document.body.appendChild(script);
-
-    return () => {
-      // Cleanup: remove widget only (don't remove script as it might be used by other instances)
+    // Other instances may still need the script after this widget unmounts.
+    function removeWidget() {
       if (widgetIdRef.current && window.turnstile) {
         try {
           window.turnstile.remove(widgetIdRef.current);
@@ -135,7 +68,51 @@ const Turnstile = forwardRef<TurnstileRef, TurnstileProps>(({
           // Ignore cleanup errors
         }
       }
-    };
+    }
+
+    const existingScript = document.querySelector(`script[src="${SCRIPT_URL}"]`);
+    if (existingScript) {
+      const timeout = setTimeout(() => {
+        if (!window.turnstile) handleError();
+      }, 10_000);
+      const poll = setInterval(() => {
+        if (window.turnstile) handleLoad();
+      }, 100);
+
+      function stopPolling() {
+        clearInterval(poll);
+        clearTimeout(timeout);
+      }
+
+      function handleLoad() {
+        setIsLoaded(true);
+        stopPolling();
+      }
+
+      function handleError() {
+        setError(NETWORK_ERROR);
+        stopPolling();
+      }
+
+      existingScript.addEventListener('load', handleLoad);
+      existingScript.addEventListener('error', handleError);
+      return () => {
+        stopPolling();
+        existingScript.removeEventListener('load', handleLoad);
+        existingScript.removeEventListener('error', handleError);
+        removeWidget();
+      };
+    }
+
+    const script = document.createElement('script');
+    script.src = SCRIPT_URL;
+    script.async = true;
+    script.defer = true;
+    script.onload = () => setIsLoaded(true);
+    script.onerror = () => setError(NETWORK_ERROR);
+    document.body.appendChild(script);
+
+    return removeWidget;
   }, []);
 
   useEffect(() => {
@@ -144,7 +121,6 @@ const Turnstile = forwardRef<TurnstileRef, TurnstileProps>(({
       return;
     }
 
-    // Wait for both script and container to be ready
     if (!isLoaded || !containerRef.current || !window.turnstile || widgetIdRef.current) {
       return;
     }
@@ -160,22 +136,17 @@ const Turnstile = forwardRef<TurnstileRef, TurnstileProps>(({
           sitekey: siteKey,
           action,
           callback: (token: string) => {
-            setError(null); // Clear any previous errors
+            setError(null);
             onVerify(token);
           },
           'error-callback': () => {
             // Don't set error state immediately - the widget should still be visible
             console.error('Turnstile: Verification failed');
-            // Only show error if it's a critical issue
-            if (onError) {
-              onError();
-            }
+            onError?.();
           },
           'expired-callback': () => {
             console.warn('Turnstile: Token expired');
-            if (onExpire) {
-              onExpire();
-            }
+            onExpire?.();
           },
           theme,
           size,
@@ -201,19 +172,17 @@ const Turnstile = forwardRef<TurnstileRef, TurnstileProps>(({
     }
   }, []);
 
-  // Expose reset function via ref
   useImperativeHandle(ref, () => ({
     resetTurnstile: reset,
   }), [reset]);
 
-  // Show error only for critical errors (not verification failures)
   const displayError = siteKey ? error : 'Turnstile site key is not configured';
 
-  if (displayError && (displayError.includes('not configured') || displayError.includes('Failed to render') || displayError.includes('Network restriction'))) {
+  if (displayError) {
     return (
       <div className={`text-red-600 text-sm ${className}`}>
         <p className="mb-2">{displayError}</p>
-        {displayError.includes('Network restriction') && (
+        {displayError === NETWORK_ERROR && (
           <p className="text-xs text-gray-600 mb-2">
             This often happens on corporate WiFi networks. Try switching to cellular data or a personal network.
           </p>
@@ -228,7 +197,6 @@ const Turnstile = forwardRef<TurnstileRef, TurnstileProps>(({
     );
   }
 
-  // Always show container, even if widget hasn't loaded yet
   return (
     <div 
       ref={containerRef} 

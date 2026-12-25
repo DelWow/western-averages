@@ -6,6 +6,4 @@ npm-debug.log*
 .env
 .env.*
 !.env.example
-INTERVIEW_PREP.md
 README.md
-NETLIFY_SETUP.md

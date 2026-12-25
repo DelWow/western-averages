@@ -10,9 +10,9 @@ export interface CatalogCourse {
   sqct_grade: string | number | null;
 }
 
-export type CatalogCacheStatus = 'HIT' | 'MISS' | 'BYPASS';
+type CatalogCacheStatus = 'HIT' | 'MISS' | 'BYPASS';
 
-export interface CatalogCacheResult {
+interface CatalogCacheResult {
   courses: CatalogCourse[];
   cacheStatus: CatalogCacheStatus;
 }
@@ -290,27 +290,5 @@ export function createCourseCatalogCache({
     return runSingleFlight(() => loadAfterMiss(store));
   }
 
-  async function invalidateCourseCatalog(): Promise<boolean> {
-    let store: CatalogCacheStore | null;
-    try {
-      store = await getStore();
-    } catch (error) {
-      onCacheError('connect-for-invalidation', error);
-      return false;
-    }
-
-    if (!store) {
-      return false;
-    }
-
-    try {
-      await store.del(COURSE_CATALOG_CACHE_KEY);
-      return true;
-    } catch (error) {
-      onCacheError('invalidate', error);
-      return false;
-    }
-  }
-
-  return { getCourseCatalog, invalidateCourseCatalog };
+  return { getCourseCatalog };
 }

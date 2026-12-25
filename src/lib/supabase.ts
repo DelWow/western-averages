@@ -1,13 +1,9 @@
 import { createClient as createSupabaseClient, SupabaseClient } from '@supabase/supabase-js'
 
-// Singleton pattern for client-side Supabase client
 // This prevents multiple GoTrueClient instances
 let supabaseClient: SupabaseClient | null = null
 
-// Client-side Supabase client
-// Use this in Client Components ('use client')
 export function createClient() {
-  // Return existing client if already created
   if (supabaseClient) {
     return supabaseClient
   }

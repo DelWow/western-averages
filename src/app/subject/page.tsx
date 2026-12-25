@@ -10,15 +10,10 @@ import { createClient } from '@/lib/supabase';
 import { compareSqctGrades } from '@/lib/sqct';
 import { trackEvent } from '@/lib/analytics';
 import { fetchCourseCatalog } from '@/lib/course-catalog-client';
+import type { CatalogCourse } from '@/lib/course-catalog-cache';
+import { letterSortRank } from '@/lib/grades';
 
-interface Course {
-  id: number;
-  code: string;
-  name: string;
-  department: string;
-  level: number;
-  avg_grade: number | null;
-  sqct_grade: string | number | null;
+interface Course extends CatalogCourse {
   unverified_average: number | null;
 }
 
@@ -59,10 +54,7 @@ function SubjectPageContent() {
     async function fetchData() {
       try {
         const supabase = createClient();
-        const uniqueCourses = await fetchCourseCatalog<Omit<
-          Course,
-          'unverified_average'
-        >>();
+        const uniqueCourses = await fetchCourseCatalog();
 
         const courseIdsSet = new Set(uniqueCourses.map(c => c.id));
         const unverifiedAveragesMap = new Map<number, number>();
@@ -100,8 +92,7 @@ function SubjectPageContent() {
           }
         });
 
-        const subjectsWithCounts: SubjectWithCount[] = Array.from(subjectMap.entries())
-          .map(([name, count]) => ({ name, count }))
+        const subjectsWithCounts: SubjectWithCount[] = Array.from(subjectMap, ([name, count]) => ({ name, count }))
           .sort((a, b) => a.name.localeCompare(b.name));
 
         setSubjects(subjectsWithCounts);
@@ -153,37 +144,10 @@ function SubjectPageContent() {
     }
   }, [showSortMenu]);
 
-  const getGradeLetter = (grade: number | null): string => {
-    if (grade === null) return 'Z';
-    if (grade >= 90) return 'A+';
-    if (grade >= 85) return 'A';
-    if (grade >= 80) return 'A-';
-    if (grade >= 77) return 'B+';
-    if (grade >= 73) return 'B';
-    if (grade >= 70) return 'B-';
-    if (grade >= 67) return 'C+';
-    if (grade >= 63) return 'C';
-    if (grade >= 60) return 'C-';
-    if (grade >= 57) return 'D+';
-    if (grade >= 53) return 'D';
-    if (grade >= 50) return 'D-';
-    return 'F';
-  };
-
   const sortedCourses = [...filteredCourses].sort((a, b) => {
     switch (sortOption) {
-      case 'letter-grade': {
-        const gradeA = getGradeLetter(a.avg_grade);
-        const gradeB = getGradeLetter(b.avg_grade);
-        const gradeOrder: { [key: string]: number } = {
-          'A+': 0, 'A': 1, 'A-': 2,
-          'B+': 3, 'B': 4, 'B-': 5,
-          'C+': 6, 'C': 7, 'C-': 8,
-          'D+': 9, 'D': 10, 'D-': 11,
-          'F': 12, 'Z': 13
-        };
-        return (gradeOrder[gradeA] || 13) - (gradeOrder[gradeB] || 13);
-      }
+      case 'letter-grade':
+        return letterSortRank(a.avg_grade, 'subject') - letterSortRank(b.avg_grade, 'subject');
       case 'avg-low-high': {
         const avgA = a.avg_grade ?? Infinity;
         const avgB = b.avg_grade ?? Infinity;
@@ -194,27 +158,17 @@ function SubjectPageContent() {
         const avgB = b.avg_grade ?? -Infinity;
         return avgB - avgA;
       }
-      case 'unverified-low-high': {
-        const avgA = a.unverified_average ?? Infinity;
-        const avgB = b.unverified_average ?? Infinity;
-        if (avgA === Infinity && avgB === Infinity) {
-          if (a.avg_grade !== null && b.avg_grade !== null) {
-            return a.avg_grade - b.avg_grade;
-          }
-          return a.name.localeCompare(b.name);
-        }
-        return avgA - avgB;
-      }
+      case 'unverified-low-high':
       case 'unverified-high-low': {
-        const avgA = a.unverified_average ?? -Infinity;
-        const avgB = b.unverified_average ?? -Infinity;
-        if (avgA === -Infinity && avgB === -Infinity) {
-          if (a.avg_grade !== null && b.avg_grade !== null) {
-            return b.avg_grade - a.avg_grade;
-          }
-          return a.name.localeCompare(b.name);
+        const ascending = sortOption === 'unverified-low-high';
+        const missing = ascending ? Infinity : -Infinity;
+        const avgA = a.unverified_average ?? missing;
+        const avgB = b.unverified_average ?? missing;
+        if (avgA === missing && avgB === missing) {
+          if (a.avg_grade === null || b.avg_grade === null) return a.name.localeCompare(b.name);
+          return ascending ? a.avg_grade - b.avg_grade : b.avg_grade - a.avg_grade;
         }
-        return avgB - avgA;
+        return ascending ? avgA - avgB : avgB - avgA;
       }
       case 'sqct-low-high': {
         return compareSqctGrades(a.sqct_grade, b.sqct_grade, 'ascending');
@@ -300,7 +254,6 @@ function SubjectPageContent() {
           />
         )}
 
-        {/* Notice Banner */}
         <div className="mb-6 bg-amber-50 border-l-4 border-amber-400 p-3 sm:p-4">
           <div className="flex gap-3">
             <svg className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -312,15 +265,12 @@ function SubjectPageContent() {
           </div>
         </div>
 
-        {/* Page Header */}
         <div className="mb-6 sm:mb-8">
           <h1 className="text-3xl sm:text-4xl font-display font-semibold text-gray-900 mb-2">Browse by Subject</h1>
           <p className="text-gray-600">Select a subject to explore its courses</p>
         </div>
 
-        {/* Subject Selection */}
         <div className="mb-8">
-          {/* Search */}
           <div className="mb-4">
             <div className="relative max-w-md">
               <svg className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -346,7 +296,6 @@ function SubjectPageContent() {
             </div>
           </div>
 
-          {/* Selected Subject Badge */}
           {selectedSubject && (
             <div className="mb-4 flex min-w-0 items-center gap-2">
               <span className="text-sm text-gray-600">Selected:</span>
@@ -362,7 +311,6 @@ function SubjectPageContent() {
             </div>
           )}
 
-          {/* Subjects Grid */}
           {loading ? (
             <div className="bg-white border border-gray-200 p-12 text-center">
               <div className="animate-spin rounded-full h-10 w-10 border-2 border-gray-200 border-t-[#4F2683] mx-auto mb-4"></div>
@@ -405,7 +353,6 @@ function SubjectPageContent() {
           )}
         </div>
 
-        {/* Courses Section */}
         {selectedSubject && (
           <div id="courses-section" className="mb-8">
             <div className="flex items-center justify-between gap-3 sm:gap-4 mb-6 flex-wrap">
@@ -419,7 +366,6 @@ function SubjectPageContent() {
               </div>
               
               <div className="flex max-w-full items-center gap-2">
-                {/* View Toggle */}
                 <div className="flex items-center border border-gray-200 bg-white">
                   <button
                     onClick={() => changeViewMode('cards')}
@@ -449,7 +395,6 @@ function SubjectPageContent() {
                   </button>
                 </div>
 
-                {/* Sort Dropdown */}
                 <div className="relative sort-menu-container">
                   <button
                     onClick={() => setShowSortMenu(!showSortMenu)}
@@ -482,7 +427,6 @@ function SubjectPageContent() {
               </div>
             </div>
 
-            {/* Courses Display */}
             {filteredCourses.length === 0 ? (
               <div className="bg-white border border-gray-200 p-12 text-center">
                 <svg className="w-16 h-16 text-gray-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -498,20 +442,13 @@ function SubjectPageContent() {
                     {sortedCourses.map((course, index) => (
                       <ClassCard
                         key={`${course.id}-${index}`}
-                        id={course.id}
-                        code={course.code}
-                        name={course.name}
-                        department={course.department}
-                        level={course.level}
-                        avgGrade={course.avg_grade}
-                        sqctGrade={course.sqct_grade}
+                        course={course}
                         unverifiedAverage={course.unverified_average}
                       />
                     ))}
                   </div>
                 ) : (
                   <div className="bg-white border border-gray-200">
-                    {/* List Header */}
                     <div className="bg-gray-50 border-b-2 border-[#4F2683] px-4 sm:px-5 py-3 hidden sm:block">
                       <div className="flex items-center justify-between">
                         <span className="text-xs uppercase tracking-wider text-gray-500 font-medium">Course</span>
@@ -521,17 +458,11 @@ function SubjectPageContent() {
                         </div>
                       </div>
                     </div>
-                    {/* List Items */}
                     <div>
                       {sortedCourses.map((course, index) => (
                         <CourseListItem
                           key={`${course.id}-${index}`}
-                          id={course.id}
-                          code={course.code}
-                          name={course.name}
-                          department={course.department}
-                          level={course.level}
-                          avgGrade={course.avg_grade}
+                          course={course}
                           unverifiedAverage={course.unverified_average}
                         />
                       ))}
@@ -543,7 +474,6 @@ function SubjectPageContent() {
           </div>
         )}
 
-        {/* No Subject Selected Message */}
         {!selectedSubject && !loading && (
           <div className="bg-white border border-gray-200 p-12 text-center">
             <svg className="w-16 h-16 text-gray-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -555,7 +485,6 @@ function SubjectPageContent() {
         )}
       </main>
 
-      {/* Footer */}
       <footer className="bg-[#4F2683] text-white mt-12 py-6">
         <div className="container mx-auto px-4 sm:px-6">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">

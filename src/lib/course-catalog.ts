@@ -127,7 +127,7 @@ async function loadCourseCatalogFromSupabase(): Promise<CatalogCourse[]> {
   );
 }
 
-const courseCatalogCache = createCourseCatalogCache({
+export const { getCourseCatalog } = createCourseCatalogCache({
   getStore: getRedisStore,
   loadCatalog: loadCourseCatalogFromSupabase,
   ttlSeconds: resolveCourseCatalogTtlSeconds(
@@ -135,7 +135,3 @@ const courseCatalogCache = createCourseCatalogCache({
   ),
   onCacheError: cacheError,
 });
-
-export const getCourseCatalog = courseCatalogCache.getCourseCatalog;
-export const invalidateCourseCatalog =
-  courseCatalogCache.invalidateCourseCatalog;

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { getGradeClass } from '@/lib/grades';
 import { createClient } from '@/lib/supabase';
 
 interface StudentAverage {
@@ -11,7 +12,6 @@ interface StudentAverage {
 }
 
 interface AverageStats {
-  verified_average: number | null;
   unverified_count: number;
   unverified_average: number | null;
   unverified_min: number | null;
@@ -34,7 +34,6 @@ function toFiniteNumber(value: unknown): number | null {
 
 function normalizeStats(value: Record<string, unknown>): AverageStats {
   return {
-    verified_average: toFiniteNumber(value.verified_average),
     unverified_count: toFiniteNumber(value.unverified_count) ?? 0,
     unverified_average: toFiniteNumber(value.unverified_average),
     unverified_min: toFiniteNumber(value.unverified_min),
@@ -131,14 +130,6 @@ export default function UnverifiedAveragesSection({
     fetchData();
   }, [courseId, refreshTrigger, showAll, verifiedAverage]);
 
-  const getGradeClass = (grade: number | null) => {
-    if (grade === null) return 'grade-na';
-    if (grade >= 80) return 'grade-a';
-    if (grade >= 70) return 'grade-b';
-    if (grade >= 60) return 'grade-c';
-    return 'grade-d';
-  };
-
   const formatDate = (dateString: string) => {
     const dateParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateString);
     if (!dateParts) return '';
@@ -218,7 +209,6 @@ export default function UnverifiedAveragesSection({
 
   return (
     <div className="space-y-4">
-      {/* Statistics Section */}
       {hasSubmissions && (
         <div className="bg-white border border-gray-200">
           <div className="bg-gray-50 border-b border-gray-200 px-4 py-3">
@@ -263,7 +253,6 @@ export default function UnverifiedAveragesSection({
               )}
             </div>
 
-            {/* Comparison with Verified Average */}
             {verifiedAverage !== null && stats.unverified_average !== null && (
               <div className="bg-[#4F2683]/5 border border-[#4F2683]/20 p-3">
                 <p className="text-xs text-gray-600 mb-1">Verified vs Unverified</p>
@@ -287,7 +276,6 @@ export default function UnverifiedAveragesSection({
         </div>
       )}
 
-      {/* Recent Submissions */}
       {hasSubmissions && (
         <div className="bg-white border border-gray-200">
           <div className="bg-gray-50 border-b border-gray-200 px-4 py-3 flex items-center justify-between">
@@ -337,7 +325,6 @@ export default function UnverifiedAveragesSection({
         </div>
       )}
 
-      {/* Empty State */}
       {!hasSubmissions && (
         <div className="bg-gray-50 border border-gray-200 p-8 text-center">
           <svg className="w-12 h-12 text-gray-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

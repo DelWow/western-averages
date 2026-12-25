@@ -23,7 +23,7 @@ function normalizeOrigin(value: string): string | null {
   }
 }
 
-export function getAllowedOrigins(
+function getAllowedOrigins(
   environment: SecurityEnvironment = process.env,
 ): Set<string> {
   const allowedOrigins = new Set<string>();

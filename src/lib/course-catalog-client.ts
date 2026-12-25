@@ -1,3 +1,5 @@
+import type { CatalogCourse } from './course-catalog-cache';
+
 function logCatalogCacheStatus(status: string | null) {
   if (status === 'HIT' || status === 'MISS') {
     console.log(
@@ -16,7 +18,7 @@ function logCatalogCacheStatus(status: string | null) {
   console.warn('[course-catalog] Redis cache status was not reported.');
 }
 
-export async function fetchCourseCatalog<T>(): Promise<T[]> {
+export async function fetchCourseCatalog(): Promise<CatalogCourse[]> {
   const response = await fetch('/api/courses', {
     headers: { Accept: 'application/json' },
   });
@@ -27,5 +29,5 @@ export async function fetchCourseCatalog<T>(): Promise<T[]> {
 
   logCatalogCacheStatus(response.headers.get('X-Catalog-Cache'));
 
-  return (await response.json()) as T[];
+  return response.json();
 }

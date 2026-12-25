@@ -28,7 +28,6 @@ export default function Header() {
   return (
     <header className="bg-[#4F2683] text-white">
       <div className="container mx-auto px-4 sm:px-6">
-        {/* Top bar */}
         <div className="flex items-center justify-between gap-3 py-4 border-b border-white/10">
           <Link href="/" onClick={() => setIsMenuOpen(false)} className="flex min-w-0 items-center gap-2 whitespace-nowrap">
             <span className="text-xl tracking-tight">

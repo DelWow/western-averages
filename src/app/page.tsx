@@ -8,16 +8,8 @@ import StatsCard from './components/StatsCard';
 import { compareSqctGrades } from '@/lib/sqct';
 import { trackEvent } from '@/lib/analytics';
 import { fetchCourseCatalog } from '@/lib/course-catalog-client';
-
-interface Course {
-  id: number;
-  code: string;
-  name: string;
-  department: string;
-  level: number;
-  avg_grade: number | null;
-  sqct_grade: string | number | null;
-}
+import type { CatalogCourse } from '@/lib/course-catalog-cache';
+import { letterSortRank } from '@/lib/grades';
 
 type SortOption =
   | 'letter-grade'
@@ -27,7 +19,7 @@ type SortOption =
   | 'sqct-high-low';
 
 export default function Home() {
-  const [courses, setCourses] = useState<Course[]>([]);
+  const [courses, setCourses] = useState<CatalogCourse[]>([]);
   const [loading, setLoading] = useState(true);
   const [sortOption, setSortOption] = useState<SortOption>('avg-high-low');
   const [showSortMenu, setShowSortMenu] = useState(false);
@@ -35,11 +27,10 @@ export default function Home() {
   const [viewMode, setViewMode] = useState<'cards' | 'list'>('cards');
   const itemsPerPage = 300;
 
-  // Load the shared Redis-backed catalog on mount.
   useEffect(() => {
     async function fetchCourses() {
       try {
-        const catalog = await fetchCourseCatalog<Course>();
+        const catalog = await fetchCourseCatalog();
         setCourses(catalog);
       } catch (error) {
         console.error('Error fetching courses:', error);
@@ -69,79 +60,20 @@ export default function Home() {
     }
   }, [showSortMenu]);
 
-  const getGradeLetter = (grade: number | null): string => {
-    if (grade === null) return 'Z';
-    if (grade >= 90) return 'A+';
-    if (grade >= 85) return 'A';
-    if (grade >= 80) return 'A-';
-    if (grade >= 77) return 'B+';
-    if (grade >= 73) return 'B';
-    if (grade >= 70) return 'B-';
-    if (grade >= 67) return 'C+';
-    if (grade >= 63) return 'C';
-    if (grade >= 60) return 'C-';
-    if (grade >= 57) return 'D+';
-    if (grade >= 53) return 'D';
-    if (grade >= 50) return 'D-';
-    return 'F';
-  };
-
   const sortedCourses = [...courses].sort((a, b) => {
-    switch (sortOption) {
-      case 'letter-grade': {
-        const aIsNull = a.avg_grade === null;
-        const bIsNull = b.avg_grade === null;
-        
-        if (aIsNull && !bIsNull) return 1;
-        if (!aIsNull && bIsNull) return -1;
-        if (aIsNull && bIsNull) {
-          return a.name.localeCompare(b.name);
-        }
-        
-        const gradeA = getGradeLetter(a.avg_grade);
-        const gradeB = getGradeLetter(b.avg_grade);
-        const gradeOrder: { [key: string]: number } = {
-          'A+': 0, 'A': 1, 'A-': 2,
-          'B+': 3, 'B': 4, 'B-': 5,
-          'C+': 6, 'C': 7, 'C-': 8,
-          'D+': 9, 'D': 10, 'D-': 11,
-          'F': 12
-        };
-        return (gradeOrder[gradeA] || 12) - (gradeOrder[gradeB] || 12);
-      }
-      case 'avg-low-high': {
-        const aIsNull = a.avg_grade === null;
-        const bIsNull = b.avg_grade === null;
-        
-        if (aIsNull && !bIsNull) return 1;
-        if (!aIsNull && bIsNull) return -1;
-        if (aIsNull && bIsNull) {
-          return a.name.localeCompare(b.name);
-        }
-        
-        return (a.avg_grade ?? 0) - (b.avg_grade ?? 0);
-      }
-      case 'avg-high-low': {
-        const aIsNull = a.avg_grade === null;
-        const bIsNull = b.avg_grade === null;
-        
-        if (aIsNull && !bIsNull) return 1;
-        if (!aIsNull && bIsNull) return -1;
-        if (aIsNull && bIsNull) {
-          return a.name.localeCompare(b.name);
-        }
-        
-        return (b.avg_grade ?? 0) - (a.avg_grade ?? 0);
-      }
-      case 'sqct-low-high': {
-        return compareSqctGrades(a.sqct_grade, b.sqct_grade, 'ascending');
-      }
-      case 'sqct-high-low': {
-        return compareSqctGrades(a.sqct_grade, b.sqct_grade, 'descending');
-      }
-      default:
-        return 0;
+    if (sortOption === 'sqct-low-high' || sortOption === 'sqct-high-low') {
+      return compareSqctGrades(a.sqct_grade, b.sqct_grade,
+        sortOption === 'sqct-low-high' ? 'ascending' : 'descending');
     }
+
+    if (a.avg_grade === null && b.avg_grade === null) return a.name.localeCompare(b.name);
+    if (a.avg_grade === null) return 1;
+    if (b.avg_grade === null) return -1;
+
+    if (sortOption === 'letter-grade') {
+      return letterSortRank(a.avg_grade, 'home') - letterSortRank(b.avg_grade, 'home');
+    }
+    return sortOption === 'avg-low-high' ? a.avg_grade - b.avg_grade : b.avg_grade - a.avg_grade;
   });
 
   const sortOptions: { value: SortOption; label: string }[] = [
@@ -201,7 +133,6 @@ export default function Home() {
       <Header />
       
       <main className="container mx-auto flex-1 px-4 py-6 sm:px-6 sm:py-8">
-        {/* Notice Banner */}
         <div className="mb-6 bg-amber-50 border-l-4 border-amber-400 p-3 sm:p-4">
           <div className="flex gap-3">
             <svg className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -229,13 +160,11 @@ export default function Home() {
           </div>
         </div>
 
-        {/* Page Header */}
         <div className="mb-6 sm:mb-8">
           <h1 className="text-3xl sm:text-4xl font-display font-semibold text-gray-900 mb-2">Course Averages</h1>
           <p className="text-gray-600">Browse grade distributions across Western University courses</p>
         </div>
 
-        {/* Stats */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 mb-6 sm:mb-8">
           <StatsCard
             title="Total Courses"
@@ -269,9 +198,7 @@ export default function Home() {
           />
         </div>
 
-        {/* Controls */}
         <div className="flex items-center justify-between gap-3 sm:gap-4 mb-6 flex-wrap">
-          {/* View Toggle */}
           <div className="flex items-center border border-gray-200 bg-white">
             <button
               onClick={() => changeViewMode('cards')}
@@ -301,7 +228,6 @@ export default function Home() {
             </button>
           </div>
 
-          {/* Sort Dropdown */}
           <div className="relative min-w-0 sort-menu-container">
             <button
               onClick={() => setShowSortMenu(!showSortMenu)}
@@ -333,7 +259,6 @@ export default function Home() {
           </div>
         </div>
 
-        {/* Content */}
         {loading ? (
           <div className="bg-white border border-gray-200 p-12 text-center">
             <div className="animate-spin rounded-full h-10 w-10 border-2 border-gray-200 border-t-[#4F2683] mx-auto mb-4"></div>
@@ -354,20 +279,12 @@ export default function Home() {
                 {paginatedCourses.map((course, index) => (
                   <ClassCard
                     key={`${course.id}-${index}`}
-                    id={course.id}
-                    code={course.code}
-                    name={course.name}
-                    department={course.department}
-                    level={course.level}
-                    avgGrade={course.avg_grade}
-                    sqctGrade={course.sqct_grade}
-                    showUnverified={false}
+                    course={course}
                   />
                 ))}
               </div>
             ) : (
               <div className="bg-white border border-gray-200 mb-8">
-                {/* List Header */}
                 <div className="bg-gray-50 border-b-2 border-[#4F2683] px-4 sm:px-5 py-3 hidden sm:block">
                   <div className="flex items-center justify-between">
                     <span className="text-xs uppercase tracking-wider text-gray-500 font-medium">Course</span>
@@ -377,25 +294,17 @@ export default function Home() {
                     </div>
                   </div>
                 </div>
-                {/* List Items */}
                 <div>
                   {paginatedCourses.map((course, index) => (
                     <CourseListItem
                       key={`${course.id}-${index}`}
-                      id={course.id}
-                      code={course.code}
-                      name={course.name}
-                      department={course.department}
-                      level={course.level}
-                      avgGrade={course.avg_grade}
-                      showUnverified={false}
+                      course={course}
                     />
                   ))}
                 </div>
               </div>
             )}
 
-            {/* Pagination */}
             {totalPages > 1 && (
               <div className="bg-white border border-gray-200 p-3 sm:p-4">
                 <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -473,7 +382,6 @@ export default function Home() {
         )}
       </main>
 
-      {/* Footer */}
       <footer className="bg-[#4F2683] text-white mt-12 py-6">
         <div className="container mx-auto px-4 sm:px-6">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
