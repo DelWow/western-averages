@@ -19,7 +19,7 @@
 
 For an existing production deployment, do not run both `20260821` migrations in
 one pre-deploy batch. They are deliberately split to avoid breaking the old app
-while the new release is being verified:
+while the new release is being verified
 
 1. Apply `20260821000000_harden_public_endpoints.sql`. This additive phase
    creates the new RPCs and limits but leaves the legacy API available.

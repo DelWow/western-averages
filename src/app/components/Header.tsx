@@ -41,7 +41,7 @@ export default function Header() {
           <button
             type="button"
             onClick={() => setIsMenuOpen((open) => !open)}
-            className="inline-flex h-11 w-11 flex-shrink-0 items-center justify-center text-white transition-colors hover:bg-white/10 focus-visible:outline-white sm:hidden"
+            className="inline-flex h-11 w-11 flex-shrink-0 items-center justify-center text-white transition-colors hover:bg-white/10 focus-visible:outline-white sm:hidden [@media(scripting:none)]:hidden"
             aria-expanded={isMenuOpen}
             aria-controls="mobile-navigation"
             aria-label={isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
@@ -77,7 +77,7 @@ export default function Header() {
 
         <nav
           id="mobile-navigation"
-          className={`${isMenuOpen ? 'grid' : 'hidden'} grid-cols-1 gap-1 border-b border-white/10 py-3 sm:hidden`}
+          className={`${isMenuOpen ? 'grid' : 'hidden'} grid-cols-1 gap-1 border-b border-white/10 py-3 sm:hidden [@media(scripting:none)]:max-sm:grid`}
           aria-label="Mobile navigation"
         >
           {navItems.map((item) => (

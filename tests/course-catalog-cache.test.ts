@@ -77,6 +77,29 @@ test('course catalog cache populates Redis and reuses a valid entry', async () =
   assert.ok(store.values.has(COURSE_CATALOG_CACHE_KEY));
 });
 
+test('only public course fields reach the browser and Redis', async () => {
+  const store = new MemoryCatalogStore();
+  const rows = [{ ...catalog[0], private_note: 'internal' }];
+  const cache = createCourseCatalogCache({
+    getStore: async () => store,
+    loadCatalog: async () => rows,
+    ttlSeconds: 3600,
+  });
+
+  const fresh = await cache.getCourseCatalog();
+  assert.deepEqual(fresh.courses, catalog);
+  assert.doesNotMatch(store.values.get(COURSE_CATALOG_CACHE_KEY) ?? '', /private_note/);
+
+  store.values.set(COURSE_CATALOG_CACHE_KEY, JSON.stringify({
+    version: 1,
+    cachedAt: new Date().toISOString(),
+    courses: rows,
+  }));
+  const cached = await cache.getCourseCatalog();
+  assert.equal(cached.cacheStatus, 'HIT');
+  assert.deepEqual(cached.courses, catalog);
+});
+
 test('course catalog cache bypasses Redis when it is unavailable', async () => {
   let databaseReads = 0;
   const cache = createCourseCatalogCache({
